@@ -234,8 +234,11 @@ def kill_process(name_or_port: str) -> dict:
             for pid in pids:
                 if pid <= 1 or pid == self_pid:
                     continue
-                os.kill(pid, signal.SIGTERM)
-                terminated.append({"pid": pid, "port": port})
+                try:
+                    os.kill(pid, signal.SIGTERM)
+                    terminated.append({"pid": pid, "port": port})
+                except ProcessLookupError:
+                    continue
         except Exception as e:
             return {"success": False, "error": str(e)}
 
@@ -255,6 +258,9 @@ def kill_process(name_or_port: str) -> dict:
         return {"success": False, "error": f"Refusing to terminate protected system process '{cleaned}'."}
 
     current_user = getpass.getuser()
+    exact_matches: list[tuple[psutil.Process, int, str]] = []
+    prefix_matches: list[tuple[psutil.Process, int, str]] = []
+
     for proc in psutil.process_iter(["pid", "name", "username"]):
         try:
             info = proc.info
@@ -262,11 +268,20 @@ def kill_process(name_or_port: str) -> dict:
             pname = (info.get("name") or "").strip()
             if not pid or pid <= 1 or pid == self_pid or info.get("username") != current_user:
                 continue
-            if pname.lower() in PROTECTED_PROCESSES:
+            pname_lower = pname.lower()
+            if pname_lower in PROTECTED_PROCESSES:
                 continue
-            if target_lower == pname.lower() or target_lower in pname.lower():
-                proc.terminate()
-                terminated.append({"pid": pid, "name": pname})
+            if pname_lower == target_lower:
+                exact_matches.append((proc, pid, pname))
+            elif len(cleaned) >= 4 and pname_lower.startswith(target_lower):
+                prefix_matches.append((proc, pid, pname))
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
+
+    for proc, pid, pname in exact_matches or prefix_matches:
+        try:
+            proc.terminate()
+            terminated.append({"pid": pid, "name": pname})
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             continue
 

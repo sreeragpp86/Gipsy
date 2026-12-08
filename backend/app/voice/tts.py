@@ -63,6 +63,10 @@ class TextToSpeechEngine:
     async def finish_stream(self):
         await self.queue.put(None)
 
+    async def wait_until_idle(self):
+        if self._worker_task is not None and not self._worker_task.done():
+            await self._worker_task
+
     async def _emit_speech_amplitudes(self, manager, duration: float):
         steps = int(duration / 0.05)
         for i in range(steps):
@@ -140,6 +144,7 @@ class TextToSpeechEngine:
                 sentence = await self.queue.get()
                 if sentence is None:
                     self.is_playing = False
+                    self.queue.task_done()
                     await manager.broadcast({
                         "type": "state_change",
                         "state": "IDLE",

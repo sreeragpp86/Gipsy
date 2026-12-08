@@ -38,6 +38,7 @@ class AudioInputPipeline:
         self._on_speech_completed = None
         self._on_amplitude = None
         self._last_amp_time = 0.0
+        self._last_sent_amp = 0.0
         self._tts_guard = None
 
     def set_tts_guard(self, guard_fn):
@@ -108,9 +109,11 @@ class AudioInputPipeline:
         now = time.time()
         if self._on_amplitude and (now - self._last_amp_time > 0.05):
             self._last_amp_time = now
-            if self._loop and self._loop.is_running():
-                scaled_amp = min(1.0, round(rms * 14.0, 2))
-                self._loop.call_soon_threadsafe(self._on_amplitude, scaled_amp)
+            scaled_amp = min(1.0, round(rms * 14.0, 2))
+            if scaled_amp > 0.0 or self._last_sent_amp > 0.0:
+                self._last_sent_amp = scaled_amp
+                if self._loop and self._loop.is_running():
+                    self._loop.call_soon_threadsafe(self._on_amplitude, scaled_amp)
 
         _, event = self.vad.process_chunk(chunk)
 
@@ -168,14 +171,3 @@ class AudioInputPipeline:
             self._stream = None
         self.recorded_chunks = []
         self._preroll.clear()
-
-    def start_capture(self, on_speech_completed):
-        self.set_active_mode(12.0)
-        self.start_listening(on_speech_completed)
-
-    def stop_capture(self) -> np.ndarray | None:
-        chunks = list(self.recorded_chunks)
-        self.stop_listening()
-        if chunks:
-            return np.concatenate(chunks)
-        return None

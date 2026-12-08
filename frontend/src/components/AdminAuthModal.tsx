@@ -22,7 +22,6 @@ export function AdminAuthModal({ challenge, onSubmit, onCancel }: AdminAuthModal
       setTimeLeft((prev) => {
         if (prev <= 1) {
           clearInterval(timer)
-          onCancel(challenge.challenge_id)
           return 0
         }
         return prev - 1
@@ -30,7 +29,13 @@ export function AdminAuthModal({ challenge, onSubmit, onCancel }: AdminAuthModal
     }, 1000)
 
     return () => clearInterval(timer)
-  }, [challenge.challenge_id, onCancel])
+  }, [])
+
+  useEffect(() => {
+    if (timeLeft === 0) {
+      onCancel(challenge.challenge_id)
+    }
+  }, [timeLeft, challenge.challenge_id, onCancel])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {

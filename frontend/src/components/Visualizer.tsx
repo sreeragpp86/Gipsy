@@ -79,10 +79,15 @@ export function Visualizer({ state, audioAmplitude = 0 }: VisualizerProps) {
   const currentRef = useRef<StateStyle>({ ...STATE_CONFIGS.IDLE })
   const phaseRef = useRef<number>(0)
   const amplitudeRef = useRef<number>(audioAmplitude)
+  const stateRef = useRef<AssistantState>(state)
 
   useEffect(() => {
     amplitudeRef.current = audioAmplitude
   }, [audioAmplitude])
+
+  useEffect(() => {
+    stateRef.current = state
+  }, [state])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -106,13 +111,15 @@ export function Visualizer({ state, audioAmplitude = 0 }: VisualizerProps) {
     window.addEventListener('resize', handleResize)
 
     const render = () => {
-      const target = STATE_CONFIGS[state]
+      const activeState = stateRef.current
+      const target = STATE_CONFIGS[activeState]
       const current = currentRef.current
       const lerpSpeed = 0.08
 
-      const liveAmp = state === 'SPEAKING' && amplitudeRef.current > 0
-        ? Math.max(target.amplitude, amplitudeRef.current * 1.5)
-        : target.amplitude
+      const liveAmp =
+        (activeState === 'SPEAKING' || activeState === 'LISTENING') && amplitudeRef.current > 0
+          ? Math.max(target.amplitude, amplitudeRef.current * 1.5)
+          : target.amplitude
 
       current.r = lerp(current.r, target.r, lerpSpeed)
       current.g = lerp(current.g, target.g, lerpSpeed)
@@ -217,7 +224,7 @@ export function Visualizer({ state, audioAmplitude = 0 }: VisualizerProps) {
       window.removeEventListener('resize', handleResize)
       cancelAnimationFrame(animationFrameId)
     }
-  }, [state])
+  }, [])
 
   return (
     <div className="relative flex h-48 w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-950/40">

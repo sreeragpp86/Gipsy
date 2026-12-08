@@ -1,5 +1,6 @@
+import os
 import pytest
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -226,3 +227,17 @@ def test_websocket_confirm_response_resolves_pending():
         assert pong["type"] == "pong"
         assert fut.done() and fut.result() is True
         loop.close()
+
+
+def test_kill_process_avoids_loose_substring_match():
+    from tools.os_tools import kill_process
+
+    fake_proc = MagicMock()
+    fake_proc.info = {"pid": 99999, "name": "WhatsApp", "username": os.getenv("USER", "sreerag")}
+
+    with patch("tools.os_tools.getpass.getuser", return_value=fake_proc.info["username"]), patch(
+        "tools.os_tools.psutil.process_iter", return_value=[fake_proc]
+    ):
+        res = kill_process("app")
+        assert res["success"] is False
+        assert fake_proc.terminate.called is False

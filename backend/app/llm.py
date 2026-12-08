@@ -18,6 +18,7 @@ OLLAMA_OPTIONS = {"num_ctx": 2048, "temperature": 0.3}
 OLLAMA_KEEP_ALIVE = os.getenv("OLLAMA_KEEP_ALIVE", "60s")
 
 tts_engine = TextToSpeechEngine()
+_pipeline_lock = asyncio.Lock()
 
 
 class ConfirmationManager:
@@ -80,61 +81,63 @@ async def get_available_ollama_model() -> str | None:
     return None
 
 
-def execute_fallback_intent(content: str) -> tuple[str, dict, str] | None:
+def match_fallback_intent(content: str) -> tuple[str, dict] | None:
     text = content.strip().lower()
 
-    open_match = re.search(r"(?:open|launch)\s+([a-zA-Z0-9\s]+)", text)
+    open_match = re.search(r"\b(?:open|launch)\s+([a-zA-Z0-9\s]+)", text)
     if open_match:
-        app_name = open_match.group(1).strip()
-        if is_admin_operation("open_application", {"app_name": app_name}):
-            return (
-                "open_application",
-                {"app_name": app_name},
-                f"Launching {app_name} is an admin-level action and requires authentication on your HUD.",
-            )
-        result = execute_tool("open_application", {"app_name": app_name})
-        msg = (
-            f"Opening {app_name}. Ready on your display."
-            if result.get("success")
-            else f"Unable to locate application {app_name}."
-        )
-        return ("open_application", {"app_name": app_name}, msg)
+        return ("open_application", {"app_name": open_match.group(1).strip()})
 
-    vol_match = re.search(r"(?:volume|audio)\s*(?:to\s*)?(\d+)", text)
+    vol_match = re.search(r"\b(?:volume|audio)\s*(?:to\s*)?(\d+)", text)
     if vol_match:
-        level = int(vol_match.group(1))
-        execute_tool("set_volume", {"level": level})
-        return ("set_volume", {"level": level}, f"Audio volume adjusted to {level} percent.")
+        return ("set_volume", {"level": int(vol_match.group(1))})
 
-    if "mute" in text:
-        execute_tool("run_quick_action", {"action": "mute"})
-        return ("run_quick_action", {"action": "mute"}, "Master audio output muted.")
+    if re.search(r"\bunmute\b", text):
+        return ("run_quick_action", {"action": "unmute"})
 
-    if "unmute" in text:
-        execute_tool("run_quick_action", {"action": "unmute"})
-        return ("run_quick_action", {"action": "unmute"}, "Master audio output restored.")
+    if re.search(r"\bmute\b", text):
+        return ("run_quick_action", {"action": "mute"})
 
-    if any(k in text for k in ("telemetry", "system status", "battery", "cpu", "ram")):
-        res = execute_tool("get_system_telemetry", {})
-        t = res.get("telemetry", {})
-        cpu = t.get("cpu_usage", 0)
-        ram = t.get("memory_used", 0)
-        return (
-            "get_system_telemetry",
-            {},
-            f"System operating normally. CPU load at {cpu} percent with {ram} gigabytes memory in use.",
-        )
+    if re.search(r"\b(?:telemetry|system status|battery|cpu|ram)\b", text):
+        return ("get_system_telemetry", {})
 
-    if "lock" in text:
-        execute_tool("run_quick_action", {"action": "lock_screen"})
-        return ("run_quick_action", {"action": "lock_screen"}, "Workstation locked.")
+    if re.search(r"\block(?:\s+my)?\s+screen\b", text):
+        return ("run_quick_action", {"action": "lock_screen"})
 
-    if "screen" in text and any(k in text for k in ("look", "see", "what", "analyze", "read", "error", "window")):
-        res = execute_tool("capture_screen", {"question": content})
-        msg = res.get("analysis") if res.get("success") else res.get("error", "Unable to capture screen.")
-        return ("capture_screen", {"question": content}, msg)
+    if re.search(r"\bscreen\b", text) and any(
+        re.search(rf"\b{k}\b", text) for k in ("look", "see", "what", "analyze", "read", "error", "window")
+    ):
+        return ("capture_screen", {"question": content})
 
     return None
+
+
+def _format_fallback_reply(tool_name: str, tool_args: dict, result: dict) -> str:
+    if not result.get("success", False):
+        return result.get("error", f"Unable to execute {tool_name}.")
+
+    if tool_name == "open_application":
+        return f"Opening {tool_args.get('app_name', 'application')}. Ready on your display."
+    if tool_name == "set_volume":
+        return f"Audio volume adjusted to {result.get('level', tool_args.get('level'))} percent."
+    if tool_name == "run_quick_action":
+        act = tool_args.get("action")
+        if act == "mute":
+            return "Master audio output muted."
+        if act == "unmute":
+            return "Master audio output restored."
+        if act == "lock_screen":
+            return "Workstation locked."
+        return result.get("message", "Action completed.")
+    if tool_name == "get_system_telemetry":
+        t = result.get("telemetry", {})
+        return (
+            f"System operating normally. CPU load at {t.get('cpu_usage', 0)} percent "
+            f"with {t.get('memory_used', 0)} gigabytes memory in use."
+        )
+    if tool_name == "capture_screen":
+        return result.get("analysis", "Screen analysis complete.")
+    return result.get("message", "Operation completed.")
 
 
 async def _emit_reply(reply_text: str, manager, tool_info: dict | None = None):
@@ -349,6 +352,7 @@ async def _execute_pipeline(content: str, manager):
                     msg = chat_resp.json().get("message", {})
                     tool_calls = msg.get("tool_calls", [])
                     if tool_calls:
+                        messages.append(msg)
                         for call in tool_calls:
                             func = call.get("function", {})
                             tool_output = await _authorize_and_execute_tool(
@@ -356,7 +360,6 @@ async def _execute_pipeline(content: str, manager):
                                 func.get("arguments", {}),
                                 manager,
                             )
-                            messages.append(msg)
                             messages.append({"role": "tool", "content": json.dumps(tool_output)})
 
                         await _stream_tool_followup(client, model_name, messages, manager)
@@ -373,45 +376,28 @@ async def _execute_pipeline(content: str, manager):
                 "timestamp": _utc_now(),
             })
 
-    fallback = execute_fallback_intent(content)
+    fallback = match_fallback_intent(content)
     if fallback:
-        tool_name, tool_args, reply_text = fallback
+        tool_name, tool_args = fallback
         display_name = f"{tool_name}({json.dumps(tool_args)})"
-
-        await manager.broadcast({"type": "state_change", "state": "EXECUTING_TOOL"})
-        await manager.broadcast({
-            "type": "tool_call",
-            "name": display_name,
-            "status": "running",
-            "timestamp": _utc_now(),
-        })
-        await manager.broadcast({
-            "type": "log",
-            "level": "action",
-            "message": f"Dispatched OS tool: {tool_name}",
-            "detail": display_name,
-            "timestamp": _utc_now(),
-        })
-        await asyncio.sleep(0.5)
-        await manager.broadcast({
-            "type": "tool_call",
-            "name": display_name,
-            "status": "completed",
-            "timestamp": _utc_now(),
-        })
-        await _emit_reply(reply_text, manager, tool_info={"name": display_name, "status": "completed"})
+        tool_output = await _authorize_and_execute_tool(tool_name, tool_args, manager)
+        reply_text = _format_fallback_reply(tool_name, tool_args, tool_output)
+        status = "completed" if tool_output.get("success", False) else "denied"
+        await _emit_reply(reply_text, manager, tool_info={"name": display_name, "status": status})
     else:
         await _emit_reply(f"Instruction recognized: {content}. Standing by for tactical directives.", manager)
 
 
 async def run_gipsy_pipeline(content: str, manager):
-    try:
-        await _execute_pipeline(content, manager)
-    except Exception as e:
-        await manager.broadcast({
-            "type": "log",
-            "level": "system",
-            "message": f"Pipeline execution error: {e}",
-            "timestamp": _utc_now(),
-        })
-        await manager.broadcast({"type": "state_change", "state": "IDLE"})
+    async with _pipeline_lock:
+        try:
+            await _execute_pipeline(content, manager)
+            await tts_engine.wait_until_idle()
+        except Exception as e:
+            await manager.broadcast({
+                "type": "log",
+                "level": "system",
+                "message": f"Pipeline execution error: {e}",
+                "timestamp": _utc_now(),
+            })
+            await manager.broadcast({"type": "state_change", "state": "IDLE"})

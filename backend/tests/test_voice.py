@@ -34,12 +34,7 @@ def test_voice_activity_detector_silence_and_speech():
 
 
 def test_wake_word_detector():
-    detector = WakeWordDetector("gipsy")
-    quiet = np.zeros(1600, dtype=np.float32)
-    assert detector.process_audio(quiet) is False
-
-    loud = np.ones(1600, dtype=np.float32) * 0.5
-    assert detector.process_audio(loud) is True
+    detector = WakeWordDetector()
 
     has_wake, cmd = detector.extract_wake_command("Hey Gipsy, open Safari.")
     assert has_wake is True

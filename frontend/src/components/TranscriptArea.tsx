@@ -1,4 +1,4 @@
-import { Terminal, CheckCircle2, Loader2, User } from 'lucide-react'
+import { Terminal, CheckCircle2, Loader2, User, XCircle } from 'lucide-react'
 import type { DialogueItem } from '../types/hud'
 
 interface TranscriptAreaProps {
@@ -64,6 +64,11 @@ export function TranscriptArea({ dialogue }: TranscriptAreaProps) {
                     <>
                       <Loader2 className="h-3 w-3 animate-spin text-amber-400" />
                       <span>Running</span>
+                    </>
+                  ) : item.tool.status === 'denied' ? (
+                    <>
+                      <XCircle className="h-3 w-3 text-rose-400" />
+                      <span className="text-rose-300">Denied</span>
                     </>
                   ) : (
                     <>

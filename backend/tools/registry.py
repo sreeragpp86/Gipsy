@@ -120,8 +120,6 @@ TOOL_MAPPING = {
     "kill_process": kill_process,
 }
 
-AVAILABLE_TOOLS = TOOL_MAPPING
-
 
 def execute_tool(name: str, arguments: dict) -> dict:
     handler = TOOL_MAPPING.get(name)

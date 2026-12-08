@@ -2,6 +2,7 @@ import asyncio
 import hmac
 import json
 import os
+import sys
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
@@ -87,9 +88,7 @@ async def on_speech_captured(audio_data):
         tts_engine.start_worker(manager)
         await tts_engine.enqueue_sentence("I'm listening.")
         await tts_engine.finish_stream()
-        await tts_engine.queue.join()
-        while tts_engine.is_playing:
-            await asyncio.sleep(0.05)
+        await tts_engine.wait_until_idle()
 
         audio_pipeline.set_active_mode(8.0)
         audio_pipeline.resume_listening()
@@ -218,6 +217,9 @@ async def websocket_endpoint(websocket: WebSocket):
         if not client_token or not hmac.compare_digest(client_token, expected_token):
             await websocket.close(code=4001, reason="Unauthorized: invalid or missing auth token")
             return
+    elif "pytest" not in sys.modules and os.getenv("GIPSY_DEV_NO_AUTH") != "1":
+        await websocket.close(code=4001, reason="Unauthorized: auth token not configured")
+        return
 
     await manager.connect(websocket)
     try:

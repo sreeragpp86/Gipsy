@@ -83,7 +83,7 @@ export function useGipsySocket(url: string = 'ws://127.0.0.1:8000/ws') {
         }
         setStatus('connected')
         setTelemetry((prev) => ({ ...prev, isConnected: true, pingMs: 1 }))
-        addLog('system', 'WebSocket connection established', finalUrl)
+        addLog('system', 'WebSocket connection established', url)
         pingTimestampRef.current = Date.now()
         ws.send(JSON.stringify({ type: 'ping' }))
       }
@@ -136,9 +136,10 @@ export function useGipsySocket(url: string = 'ws://127.0.0.1:8000/ws') {
               },
             ])
           } else if (msgType === 'tool_call') {
+            const timeString = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
             setDialogue((prev) => {
               const last = prev[prev.length - 1]
-              if (last && last.sender === 'assistant' && last.tool) {
+              if (last && last.sender === 'assistant' && (last.tool || last.isStreaming)) {
                 return [
                   ...prev.slice(0, -1),
                   {
@@ -150,7 +151,20 @@ export function useGipsySocket(url: string = 'ws://127.0.0.1:8000/ws') {
                   },
                 ]
               }
-              return prev
+              return [
+                ...prev,
+                {
+                  id: `tool-${Date.now()}`,
+                  sender: 'assistant',
+                  text: '',
+                  timestamp: timeString,
+                  isStreaming: true,
+                  tool: {
+                    name: payload.name,
+                    status: payload.status,
+                  },
+                },
+              ]
             })
           } else if (msgType === 'stream_chunk') {
             setDialogue((prev) => {

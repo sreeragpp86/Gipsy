@@ -67,7 +67,7 @@ impl BackendManager {
 
     pub fn spawn_if_needed(&self) -> Result<(), String> {
         if Self::is_port_open() {
-            return Ok(());
+            return Err("Port 8000 is already in use by another process. Stop it so Gipsy can launch a secured backend.".into());
         }
 
         let backend_root = Self::find_backend_root().ok_or_else(|| {

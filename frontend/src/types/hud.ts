@@ -30,7 +30,7 @@ export interface DialogueItem {
   isStreaming?: boolean
   tool?: {
     name: string
-    status: 'running' | 'completed'
+    status: 'running' | 'completed' | 'denied'
   }
 }
 
