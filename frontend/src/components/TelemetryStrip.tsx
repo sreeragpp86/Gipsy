@@ -1,76 +1,95 @@
-import { Activity, Battery, BatteryCharging, Cpu, HardDrive, Wifi } from 'lucide-react'
+import { Activity, Battery, BatteryCharging, Cpu, HardDrive, Wifi, WifiOff } from 'lucide-react'
 import type { TelemetryData } from '../types/hud'
 
 interface TelemetryStripProps {
   telemetry: TelemetryData
-  onToggleDrawer: () => void
   isDrawerOpen: boolean
   logCount: number
+  onToggleDrawer: () => void
 }
 
 export function TelemetryStrip({
   telemetry,
-  onToggleDrawer,
   isDrawerOpen,
   logCount,
+  onToggleDrawer,
 }: TelemetryStripProps) {
+  const batteryPercent = telemetry.battery?.percent ?? null
+  const isCharging = telemetry.battery?.power_plugged ?? false
+  const isLowBattery = batteryPercent !== null && batteryPercent < 20 && !isCharging
+
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/[0.06] bg-slate-900/60 px-4 py-2 text-xs shadow-[inset_0_1px_0_0_rgba(255,255,255,0.04)] backdrop-blur-md">
-      <div className="flex items-center gap-5">
-        <div className="flex items-center gap-1.5 text-slate-400">
-          <Cpu className="h-3.5 w-3.5 text-slate-400" />
-          <span className="font-medium uppercase tracking-wider text-[10px] text-slate-400">CPU</span>
-          <span className="font-mono text-slate-200 tabular-nums">{telemetry.cpuUsage}%</span>
-        </div>
-
-        <div className="flex items-center gap-1.5 text-slate-400">
-          <HardDrive className="h-3.5 w-3.5 text-slate-400" />
-          <span className="font-medium uppercase tracking-wider text-[10px] text-slate-400">RAM</span>
-          <span className="font-mono text-slate-200 tabular-nums">
-            {telemetry.memoryUsed.toFixed(1)} / {telemetry.memoryTotal} GB
+    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] pb-2.5 text-[12px] text-[rgba(245,245,247,0.74)] tabular-nums">
+      <div className="flex flex-wrap items-center gap-3.5">
+        <span className="inline-flex items-center gap-1.5" title="CPU utilization">
+          <Cpu size={13} className="text-[rgba(245,245,247,0.58)]" />
+          <span className="font-mono text-[11px] text-[#f5f5f7]">
+            {telemetry.cpuUsage.toFixed(0)}%
           </span>
-        </div>
+        </span>
 
-        {telemetry.battery && (
-          <div className="flex items-center gap-1.5 text-slate-400">
-            {telemetry.battery.power_plugged ? (
-              <BatteryCharging className="h-3.5 w-3.5 text-emerald-400" />
+        <span className="inline-flex items-center gap-1.5" title="Memory usage">
+          <HardDrive size={13} className="text-[rgba(245,245,247,0.58)]" />
+          <span className="font-mono text-[11px] text-[#f5f5f7]">
+            {telemetry.memoryUsed.toFixed(1)}/{telemetry.memoryTotal.toFixed(0)} GB
+          </span>
+        </span>
+
+        {batteryPercent !== null && (
+          <span className="inline-flex items-center gap-1.5" title="Battery status">
+            {isCharging ? (
+              <BatteryCharging size={14} className="text-[#30d158]" />
             ) : (
-              <Battery className="h-3.5 w-3.5 text-slate-400" />
+              <Battery
+                size={14}
+                className={isLowBattery ? 'text-[#ff453a]' : 'text-[rgba(245,245,247,0.58)]'}
+              />
             )}
-            <span className="font-medium uppercase tracking-wider text-[10px] text-slate-400">PWR</span>
-            <span className="font-mono text-slate-200 tabular-nums">
-              {telemetry.battery.percent}%
+            <span
+              className={`font-mono text-[11px] ${
+                isCharging ? 'text-[#30d158]' : isLowBattery ? 'text-[#ff453a]' : 'text-[#f5f5f7]'
+              }`}
+            >
+              {batteryPercent}%
             </span>
-          </div>
+          </span>
         )}
 
-        <div className="flex items-center gap-1.5 text-slate-400">
-          <Wifi className={`h-3.5 w-3.5 ${telemetry.isConnected ? 'text-emerald-400' : 'text-rose-400'}`} />
-          <span className="font-medium uppercase tracking-wider text-[10px] text-slate-400">LINK</span>
-          <span className="font-mono text-slate-200 tabular-nums">
-            {telemetry.isConnected ? (telemetry.pingMs ? `${telemetry.pingMs}ms` : '<1ms') : '0ms'}
+        <span
+          className="inline-flex items-center gap-1.5"
+          title={telemetry.isConnected ? 'WebSocket latency' : 'Backend disconnected'}
+        >
+          {telemetry.isConnected ? (
+            <Wifi size={13} className="text-[#30d158]" />
+          ) : (
+            <WifiOff size={13} className="text-[#ff453a]" />
+          )}
+          <span
+            className={`font-mono text-[11px] ${
+              telemetry.isConnected ? 'text-[rgba(245,245,247,0.78)]' : 'text-[#ff453a]'
+            }`}
+          >
+            {telemetry.isConnected ? `${telemetry.pingMs}ms` : 'Offline'}
           </span>
-        </div>
+        </span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={onToggleDrawer}
-          className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1 font-mono text-[11px] transition-all duration-150 active:scale-95 ${
-            isDrawerOpen
-              ? 'border-cyan-500/40 bg-cyan-500/10 text-cyan-300'
-              : 'border-white/[0.08] bg-slate-950/40 text-slate-300 hover:border-white/20 hover:text-white'
-          }`}
-        >
-          <Activity className="h-3 w-3" />
-          <span>Events</span>
-          <span className="rounded bg-white/[0.08] px-1 py-0.2 text-[9px] text-slate-300">
-            {logCount}
-          </span>
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={onToggleDrawer}
+        aria-expanded={isDrawerOpen}
+        className={`gipsy-pressable inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+          isDrawerOpen
+            ? 'border-[#0a84ff]/45 bg-[#0a84ff]/20 text-[#64d2ff]'
+            : 'border-white/[0.10] bg-white/[0.06] text-[rgba(245,245,247,0.84)] hover:bg-white/[0.12] hover:text-white'
+        }`}
+      >
+        <Activity size={12} />
+        <span>Events</span>
+        <span className="rounded-full bg-white/[0.12] px-1.5 py-[1px] font-mono text-[10px] text-[#f5f5f7]">
+          {logCount}
+        </span>
+      </button>
     </div>
   )
 }

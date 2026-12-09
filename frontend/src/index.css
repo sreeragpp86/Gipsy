@@ -1,7 +1,31 @@
 @import "tailwindcss";
 
-html, body, #root {
+:root {
+  --gipsy-ink-primary: #f5f5f7;
+  --gipsy-ink-secondary: rgba(245, 245, 247, 0.74);
+  --gipsy-ink-tertiary: rgba(245, 245, 247, 0.58);
+  --gipsy-surface-shell: rgba(20, 22, 27, 0.28);
+  --gipsy-surface-elevated: rgba(26, 28, 34, 0.86);
+  --gipsy-surface-control: rgba(255, 255, 255, 0.08);
+  --gipsy-surface-control-hover: rgba(255, 255, 255, 0.14);
+  --gipsy-border-hairline: rgba(255, 255, 255, 0.14);
+  --gipsy-border-subtle: rgba(255, 255, 255, 0.08);
+  --gipsy-accent-blue: #0a84ff;
+  --gipsy-accent-green: #30d158;
+  --gipsy-accent-amber: #ff9f0a;
+  --gipsy-accent-red: #ff453a;
+  --gipsy-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+html,
+body,
+#root {
   background: transparent;
+  color: var(--gipsy-ink-primary);
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   margin: 0;
   padding: 0;
   width: 100%;
@@ -9,4 +33,132 @@ html, body, #root {
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+}
+
+::selection {
+  background: rgba(10, 132, 255, 0.38);
+  color: #ffffff;
+}
+
+input,
+textarea {
+  caret-color: var(--gipsy-accent-blue);
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: var(--gipsy-ink-tertiary);
+}
+
+button,
+a,
+[role="button"] {
+  outline: none;
+}
+
+button:focus-visible,
+input:focus-visible,
+[role="button"]:focus-visible {
+  outline: 2px solid rgba(10, 132, 255, 0.78);
+  outline-offset: 2px;
+}
+
+.gipsy-shell {
+  background: var(--gipsy-surface-shell);
+  border: 1px solid var(--gipsy-border-hairline);
+  box-shadow:
+    0 24px 56px rgba(0, 0, 0, 0.42),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.gipsy-pill {
+  background: rgba(22, 24, 29, 0.36);
+  border: 1px solid var(--gipsy-border-hairline);
+  box-shadow:
+    0 8px 24px rgba(0, 0, 0, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.gipsy-elevated {
+  background: var(--gipsy-surface-elevated);
+  border: 1px solid var(--gipsy-border-hairline);
+  box-shadow:
+    0 18px 44px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.gipsy-pressable {
+  transition:
+    transform 120ms var(--gipsy-ease-out),
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    opacity 140ms ease;
+}
+
+.gipsy-pressable:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.gipsy-fade-in {
+  animation: gipsyEnter 180ms var(--gipsy-ease-out) both;
+}
+
+@keyframes gipsyEnter {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.gipsy-scroll::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.gipsy-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.gipsy-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 999px;
+}
+
+.gipsy-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gipsy-pressable,
+  .gipsy-fade-in {
+    animation: none !important;
+    transition: background-color 80ms ease, opacity 80ms ease !important;
+  }
+  .gipsy-pressable:active:not(:disabled) {
+    transform: none !important;
+  }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --gipsy-surface-shell: #1b1d23;
+    --gipsy-surface-elevated: #22252d;
+  }
+  .gipsy-pill {
+    background: #1b1d23;
+  }
+}
+
+@media (prefers-contrast: more) {
+  :root {
+    --gipsy-ink-secondary: rgba(245, 245, 247, 0.9);
+    --gipsy-ink-tertiary: rgba(245, 245, 247, 0.78);
+    --gipsy-border-hairline: rgba(255, 255, 255, 0.28);
+    --gipsy-border-subtle: rgba(255, 255, 255, 0.18);
+  }
 }

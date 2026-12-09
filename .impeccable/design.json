@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-09T17:16:00Z",
+  "title": "Design System: Project Gipsy",
+  "extensions": {
+    "colorMeta": {
+      "system-blue": {
+        "role": "primary",
+        "displayName": "Apple System Blue",
+        "canonical": "#0a84ff",
+        "tonalRamp": ["#64d2ff", "#0a84ff", "#0066cc"]
+      },
+      "system-green": {
+        "role": "secondary",
+        "displayName": "Apple System Green",
+        "canonical": "#30d158",
+        "tonalRamp": ["#64e696", "#30d158", "#248a3d"]
+      },
+      "system-amber": {
+        "role": "secondary",
+        "displayName": "Apple System Amber",
+        "canonical": "#ff9f0a",
+        "tonalRamp": ["#ffd60a", "#ff9f0a", "#c93400"]
+      },
+      "system-red": {
+        "role": "secondary",
+        "displayName": "Apple System Red",
+        "canonical": "#ff453a",
+        "tonalRamp": ["#ff6961", "#ff453a", "#d70015"]
+      },
+      "ink-primary": {
+        "role": "neutral",
+        "displayName": "Primary Ink",
+        "canonical": "#f5f5f7",
+        "tonalRamp": ["#ffffff", "#f5f5f7", "rgba(245, 245, 247, 0.74)"]
+      }
+    },
+    "typographyMeta": {
+      "title": {
+        "displayName": "HUD Title",
+        "purpose": "Top draggable header title and modal titles."
+      },
+      "body": {
+        "displayName": "Dialogue Body",
+        "purpose": "Conversation messages, prompts, and command bar input."
+      },
+      "label": {
+        "displayName": "Instrumentation Label",
+        "purpose": "Tabular telemetry numbers, tool badges, keycaps, and timestamps."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hud-shell",
+        "value": "0 24px 56px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.14)",
+        "purpose": "Outer HudWindow glass depth and top specular highlight."
+      },
+      {
+        "name": "hud-pill",
+        "value": "0 8px 24px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.16)",
+        "purpose": "Floating notch pill capsule shadow."
+      },
+      {
+        "name": "hud-elevated",
+        "value": "0 18px 44px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.12)",
+        "purpose": "Activity log, confirmation sheet, and macOS password modal."
+      }
+    ],
+    "motion": [
+      {
+        "name": "pressable-spring",
+        "duration": "120ms",
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Immediate pointer-down feedback (scale 0.96) across HUD controls."
+      },
+      {
+        "name": "sheet-enter",
+        "duration": "180ms",
+        "easing": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Subtle entrance for dialogue items, drawers, and confirmation sheets."
+      }
+    ],
+    "breakpoints": {
+      "pill": "280px",
+      "expanded": "780px"
+    }
+  }
+}

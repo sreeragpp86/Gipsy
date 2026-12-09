@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, type FormEvent } from 'react'
-import { ShieldAlert, KeyRound, X, AlertTriangle } from 'lucide-react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { Eye, EyeOff, Lock, X } from 'lucide-react'
 import type { AdminAuthChallenge } from '../types/hud'
 
 interface AdminAuthModalProps {
@@ -10,136 +10,143 @@ interface AdminAuthModalProps {
 
 export function AdminAuthModal({ challenge, onSubmit, onCancel }: AdminAuthModalProps) {
   const [password, setPassword] = useState('')
-  const [timeLeft, setTimeLeft] = useState(challenge.expires_in || 30)
+  const [showPassword, setShowPassword] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [timeLeft, setTimeLeft] = useState(challenge.expires_in)
   const inputRef = useRef<HTMLInputElement>(null)
 
   useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
+    setPassword('')
+    setIsSubmitting(false)
+    setTimeLeft(challenge.expires_in)
+    const timer = setTimeout(() => inputRef.current?.focus(), 40)
+    return () => clearTimeout(timer)
+  }, [challenge.challenge_id, challenge.expires_in])
 
   useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          clearInterval(timer)
-          return 0
-        }
-        return prev - 1
-      })
-    }, 1000)
-
-    return () => clearInterval(timer)
-  }, [])
-
-  useEffect(() => {
-    if (timeLeft === 0) {
+    if (timeLeft <= 0) {
       onCancel(challenge.challenge_id)
+      return
     }
+    const interval = setInterval(() => {
+      setTimeLeft((prev) => prev - 1)
+    }, 1000)
+    return () => clearInterval(interval)
   }, [timeLeft, challenge.challenge_id, onCancel])
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        e.preventDefault()
+        e.stopPropagation()
         onCancel(challenge.challenge_id)
       }
     }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
   }, [challenge.challenge_id, onCancel])
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault()
-    if (!password.trim()) return
+    if (!password.trim() || isSubmitting) return
+    setIsSubmitting(true)
     onSubmit(challenge.challenge_id, password)
   }
 
-  const targetDescription = () => {
-    if (challenge.tool_name === 'open_application') {
-      return String(challenge.arguments.app_name || 'System Application')
-    }
-    if (challenge.tool_name === 'run_quick_action') {
-      const act = String(challenge.arguments.action || '')
-      const tgt = String(challenge.arguments.target || '')
-      return tgt ? `${act} -> ${tgt}` : act
-    }
-    return challenge.tool_name
-  }
-
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-md">
-      <div className="relative w-full max-w-md overflow-hidden rounded-2xl border border-amber-500/30 bg-slate-900/95 p-6 shadow-[0_0_50px_-10px_rgba(245,158,11,0.25)]">
-        <button
-          type="button"
-          onClick={() => onCancel(challenge.challenge_id)}
-          className="absolute right-4 top-4 text-slate-400 hover:text-slate-200 transition-colors"
-        >
-          <X size={18} />
-        </button>
-
-        <div className="flex items-center gap-3 mb-4">
-          <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-amber-500/15 border border-amber-500/30 text-amber-400 shadow-[0_0_15px_rgba(245,158,11,0.2)]">
-            <ShieldAlert size={22} />
-          </div>
-          <div>
-            <h2 className="text-sm font-semibold tracking-wide text-white">Elevated Security Gate</h2>
-            <p className="text-xs text-amber-300/80 font-mono">Tier 2 Admin Authorization</p>
-          </div>
-        </div>
-
-        <div className="mb-5 rounded-xl border border-white/[0.06] bg-slate-950/60 p-3.5 space-y-2 text-xs">
-          <div className="flex items-center justify-between text-slate-400">
-            <span>Target Tool:</span>
-            <span className="font-mono text-cyan-300 font-medium">{challenge.tool_name}</span>
-          </div>
-          <div className="flex items-center justify-between text-slate-400">
-            <span>Action / Target:</span>
-            <span className="font-mono text-slate-200 font-medium">{targetDescription()}</span>
-          </div>
-          <div className="flex items-center justify-between text-slate-400">
-            <span>Time Remaining:</span>
-            <span className={`font-mono font-medium ${timeLeft <= 5 ? 'text-rose-400 animate-pulse' : 'text-amber-300'}`}>
-              {timeLeft}s
-            </span>
-          </div>
-          <div className="pt-1 flex items-start gap-1.5 text-[11px] text-slate-400 border-t border-white/[0.04]">
-            <AlertTriangle size={13} className="shrink-0 text-amber-400 mt-0.5" />
-            <span>High-privilege system command requested. Confirm by entering macOS administrator credentials.</span>
-          </div>
-        </div>
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div className="relative">
-            <div className="pointer-events-none absolute inset-y-0 left-0 flex items-center pl-3 text-slate-400">
-              <KeyRound size={15} />
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="admin-auth-title"
+      className="absolute inset-0 z-50 flex items-center justify-center bg-black/45 p-5 backdrop-blur-md"
+    >
+      <form
+        onSubmit={handleSubmit}
+        className="gipsy-fade-in gipsy-elevated w-full max-w-[400px] rounded-2xl p-5"
+      >
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#ff9f0a]/15 text-[#ff9f0a]">
+              <Lock size={17} />
             </div>
+            <div>
+              <h2
+                id="admin-auth-title"
+                className="text-[15px] font-semibold tracking-[-0.015em] text-[#f5f5f7]"
+              >
+                Administrator Approval
+              </h2>
+              <p className="font-mono text-[11px] tabular-nums text-[rgba(245,245,247,0.62)]">
+                Expires in {timeLeft}s
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => onCancel(challenge.challenge_id)}
+            aria-label="Cancel authorization"
+            className="gipsy-pressable flex h-7 w-7 items-center justify-center rounded-lg text-[rgba(245,245,247,0.72)] hover:bg-white/[0.10] hover:text-white"
+          >
+            <X size={15} />
+          </button>
+        </div>
+
+        <p className="mt-3.5 text-[13px] leading-[1.45] text-[rgba(245,245,247,0.86)]">
+          {challenge.prompt}
+        </p>
+
+        <div className="gipsy-scroll mt-2.5 max-h-20 overflow-auto rounded-lg bg-black/35 px-3 py-2 font-mono text-[11px] leading-[1.45] text-[rgba(245,245,247,0.88)]">
+          <span className="text-[#ff9f0a]">{challenge.tool_name}</span>{' '}
+          <span>{JSON.stringify(challenge.arguments)}</span>
+        </div>
+
+        <div className="mt-4">
+          <label
+            htmlFor="gipsy-admin-password"
+            className="block text-[12px] font-medium text-[rgba(245,245,247,0.74)]"
+          >
+            macOS Password
+          </label>
+          <div className="mt-1.5 flex items-center rounded-xl border border-white/[0.14] bg-white/[0.07] px-3 py-2 focus-within:border-[#0a84ff]">
             <input
+              id="gipsy-admin-password"
               ref={inputRef}
-              type="password"
+              type={showPassword ? 'text' : 'password'}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
-              placeholder="Enter administrator password..."
-              className="w-full rounded-xl border border-white/10 bg-slate-950/80 pl-9 pr-4 py-2.5 text-xs text-slate-100 placeholder-slate-500 focus:border-amber-500/50 focus:outline-none focus:ring-1 focus:ring-amber-500/50"
+              placeholder="Enter password"
+              autoComplete="current-password"
+              className="min-w-0 flex-1 bg-transparent text-[13px] text-[#f5f5f7] focus:outline-none"
             />
-          </div>
-
-          <div className="flex items-center justify-end gap-2.5 pt-1">
             <button
               type="button"
-              onClick={() => onCancel(challenge.challenge_id)}
-              className="rounded-xl border border-white/[0.08] bg-slate-800/60 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800 transition-colors"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? 'Hide password' : 'Show password'}
+              className="ml-2 text-[rgba(245,245,247,0.62)] hover:text-white"
             >
-              Deny & Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={!password.trim()}
-              className="rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 px-4 py-2 text-xs font-semibold text-slate-950 shadow-md shadow-amber-500/20 hover:from-amber-400 hover:to-amber-500 disabled:opacity-40 disabled:cursor-not-allowed transition-all"
-            >
-              Authorize Operation
+              {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
             </button>
           </div>
-        </form>
-      </div>
+        </div>
+
+        <div className="mt-4 flex items-center justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => onCancel(challenge.challenge_id)}
+            className="gipsy-pressable rounded-lg bg-white/[0.10] px-3.5 py-1.5 text-[12px] font-medium text-[#f5f5f7] hover:bg-white/[0.16]"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!password.trim() || isSubmitting}
+            className="gipsy-pressable rounded-lg bg-[#0a84ff] px-3.5 py-1.5 text-[12px] font-semibold text-white hover:bg-[#1e8fff] disabled:cursor-default disabled:opacity-40"
+          >
+            {isSubmitting ? 'Verifying…' : 'Authorize'}
+          </button>
+        </div>
+      </form>
     </div>
   )
 }

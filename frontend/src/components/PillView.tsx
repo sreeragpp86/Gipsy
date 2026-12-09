@@ -1,104 +1,109 @@
-import { GripVertical, Maximize2, Mic, MicOff } from 'lucide-react'
-import { startWindowDrag } from '../hooks/useTauriWindow'
+import { Maximize2, Mic, MicOff } from 'lucide-react'
 import type { AssistantState } from '../types/hud'
 
 interface PillViewProps {
-  state: AssistantState
+  assistantState: AssistantState
   audioAmplitude: number
   isMicActive: boolean
-  connectionStatus: 'connected' | 'connecting' | 'disconnected'
-  onToggleMic: () => void
+  isConnected: boolean
   onExpand: () => void
+  onToggleMic: () => void
 }
 
-const STATE_DOTS: Record<AssistantState, { dot: string; label: string }> = {
-  IDLE: { dot: 'bg-slate-400', label: 'Standby' },
-  LISTENING: { dot: 'bg-sky-400 shadow-[0_0_8px_#38bdf8]', label: 'Listening' },
-  PROCESSING: { dot: 'bg-purple-400 shadow-[0_0_8px_#c084fc] animate-pulse', label: 'Thinking' },
-  EXECUTING_TOOL: { dot: 'bg-amber-400 shadow-[0_0_8px_#fbbf24] animate-pulse', label: 'Executing' },
-  SPEAKING: { dot: 'bg-emerald-400 shadow-[0_0_8px_#34d399]', label: 'Speaking' },
+const STATE_DOT_COLOR: Record<AssistantState, string> = {
+  IDLE: 'bg-[#8e8e93]',
+  LISTENING: 'bg-[#0a84ff]',
+  PROCESSING: 'bg-[#bf5af2]',
+  EXECUTING_TOOL: 'bg-[#ff9f0a]',
+  SPEAKING: 'bg-[#30d158]',
+}
+
+const STATE_LABEL: Record<AssistantState, string> = {
+  IDLE: 'Standby',
+  LISTENING: 'Listening',
+  PROCESSING: 'Thinking',
+  EXECUTING_TOOL: 'Running',
+  SPEAKING: 'Speaking',
 }
 
 export function PillView({
-  state,
+  assistantState,
   audioAmplitude,
   isMicActive,
-  connectionStatus,
-  onToggleMic,
+  isConnected,
   onExpand,
+  onToggleMic,
 }: PillViewProps) {
-  const current = STATE_DOTS[state]
+  const effectiveAmp = assistantState === 'IDLE' ? 0 : Math.min(1, audioAmplitude * 1.45)
 
   return (
     <div
       data-tauri-drag-region
-      onMouseDown={startWindowDrag}
-      className="flex h-14 w-full max-w-[280px] select-none items-center justify-between rounded-full border border-white/[0.08] bg-black/35 px-3 shadow-[0_8px_32px_rgba(0,0,0,0.45),inset_0_1px_0_0_rgba(255,255,255,0.08)] transition-all duration-300 cursor-grab active:cursor-grabbing"
+      className="gipsy-pill flex h-[44px] w-[264px] items-center justify-between gap-2 rounded-full px-2.5 text-[#f5f5f7] cursor-grab active:cursor-grabbing"
     >
-      <div className="flex items-center gap-2">
-        <GripVertical size={13} className="text-slate-600 shrink-0" />
-        <div className="relative flex h-7 w-7 items-center justify-center rounded-full bg-slate-900/90 border border-white/[0.08]">
-          <span className={`h-2 w-2 rounded-full transition-colors duration-300 ${current.dot}`} />
-          {connectionStatus === 'connected' && (
-            <span className="absolute -bottom-0.5 -right-0.5 h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_4px_#34d399]" />
-          )}
-        </div>
-
-        <div className="flex flex-col">
-          <div className="flex items-center gap-1.5">
-            <span className="font-mono text-xs font-semibold text-slate-200">Gipsy</span>
-            <span className="text-[10px] text-slate-500">•</span>
-            <span className="font-mono text-[10px] text-slate-400">{current.label}</span>
-          </div>
-
-          <div className="flex h-2 items-center gap-0.5">
-            {[0.15, 0.4, 0.7, 0.35, 0.2].map((base, i) => {
-              const height =
-                state === 'SPEAKING' || (state === 'LISTENING' && audioAmplitude > 0.05)
-                  ? Math.max(3, Math.min(10, (audioAmplitude || 0.4) * 10 * (base + 0.3)))
-                  : 3
-              return (
-                <span
-                  key={i}
-                  className={`w-0.5 rounded-full transition-all duration-75 ${
-                    state === 'SPEAKING'
-                      ? 'bg-emerald-400'
-                      : state === 'LISTENING'
-                      ? 'bg-sky-400'
-                      : 'bg-slate-600'
-                  }`}
-                  style={{ height: `${height}px` }}
-                />
-              )
-            })}
-          </div>
-        </div>
+      <div
+        data-tauri-drag-region
+        className="flex min-w-0 items-center gap-2 pl-1 pointer-events-none"
+      >
+        <span
+          className={`h-2 w-2 shrink-0 rounded-full ${
+            isConnected ? STATE_DOT_COLOR[assistantState] : 'bg-[#ff453a]'
+          }`}
+        />
+        <span className="truncate text-[13px] font-medium tracking-[-0.01em] text-[#f5f5f7]">
+          {isConnected ? STATE_LABEL[assistantState] : 'Offline'}
+        </span>
       </div>
 
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-[3px] pointer-events-none" aria-hidden="true">
+        {[0.55, 0.9, 1.0, 0.8, 0.5].map((weight, index) => {
+          const barHeight =
+            assistantState === 'IDLE'
+              ? 4
+              : Math.max(4, Math.min(16, Math.round(4 + effectiveAmp * 12 * weight)))
+          return (
+            <span
+              key={index}
+              className="w-[2px] rounded-full transition-[height,background-color] duration-100"
+              style={{
+                height: `${barHeight}px`,
+                backgroundColor:
+                  assistantState === 'SPEAKING'
+                    ? '#30d158'
+                    : assistantState === 'LISTENING'
+                      ? '#0a84ff'
+                      : assistantState === 'EXECUTING_TOOL'
+                        ? '#ff9f0a'
+                        : 'rgba(245, 245, 247, 0.35)',
+              }}
+            />
+          )
+        })}
+      </div>
+
+      <div className="flex shrink-0 items-center gap-1" onMouseDown={(e) => e.stopPropagation()}>
         <button
           type="button"
-          onClick={(e) => {
-            e.stopPropagation()
-            onToggleMic()
-          }}
-          className={`flex h-7 w-7 items-center justify-center rounded-full border transition-all duration-200 ${
+          onClick={onToggleMic}
+          title={isMicActive ? 'Mute microphone' : 'Enable microphone'}
+          aria-label={isMicActive ? 'Mute microphone' : 'Enable microphone'}
+          className={`gipsy-pressable flex h-[30px] w-[30px] items-center justify-center rounded-full ${
             isMicActive
-              ? 'border-sky-500/40 bg-sky-500/15 text-sky-400 shadow-[0_0_8px_rgba(56,189,248,0.2)]'
-              : 'border-white/[0.06] bg-slate-800/40 text-slate-400 hover:border-white/[0.12] hover:text-slate-200'
+              ? 'bg-[#0a84ff] text-white shadow-[0_0_12px_rgba(10,132,255,0.45)]'
+              : 'bg-white/10 text-[rgba(245,245,247,0.82)] hover:bg-white/[0.16] hover:text-white'
           }`}
-          title={isMicActive ? 'Mute microphone' : 'Unmute microphone'}
         >
-          {isMicActive ? <Mic size={12} /> : <MicOff size={12} />}
+          {isMicActive ? <Mic size={14} /> : <MicOff size={14} />}
         </button>
 
         <button
           type="button"
           onClick={onExpand}
-          className="flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.06] bg-slate-800/40 text-slate-400 transition-all duration-200 hover:border-white/[0.12] hover:text-slate-200"
-          title="Expand HUD"
+          title="Open Gipsy HUD"
+          aria-label="Open Gipsy HUD"
+          className="gipsy-pressable flex h-[30px] w-[30px] items-center justify-center rounded-full bg-white/10 text-[rgba(245,245,247,0.85)] hover:bg-white/[0.16] hover:text-white"
         >
-          <Maximize2 size={12} />
+          <Maximize2 size={13} />
         </button>
       </div>
     </div>

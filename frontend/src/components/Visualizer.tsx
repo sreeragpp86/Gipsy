@@ -3,235 +3,154 @@ import type { AssistantState } from '../types/hud'
 
 interface VisualizerProps {
   state: AssistantState
-  audioAmplitude?: number
+  audioAmplitude: number
+  size?: number
 }
 
-interface StateStyle {
-  r: number
-  g: number
-  b: number
-  amplitude: number
-  frequency: number
+interface OrbPalette {
+  core: string
+  ring: string
+  glow: string
   speed: number
-  ringCount: number
-  coreScale: number
+  ripple: number
 }
 
-const STATE_CONFIGS: Record<AssistantState, StateStyle> = {
+const ORB_PALETTES: Record<AssistantState, OrbPalette> = {
   IDLE: {
-    r: 148,
-    g: 163,
-    b: 184,
-    amplitude: 0.15,
-    frequency: 2.0,
-    speed: 0.015,
-    ringCount: 2,
-    coreScale: 0.7,
+    core: 'rgba(142, 142, 147, 0.9)',
+    ring: 'rgba(245, 245, 247, 0.34)',
+    glow: 'rgba(142, 142, 147, 0.22)',
+    speed: 0.45,
+    ripple: 0.04,
   },
   LISTENING: {
-    r: 56,
-    g: 189,
-    b: 248,
-    amplitude: 0.65,
-    frequency: 4.5,
-    speed: 0.04,
-    ringCount: 4,
-    coreScale: 1.05,
+    core: '#0a84ff',
+    ring: 'rgba(100, 210, 255, 0.85)',
+    glow: 'rgba(10, 132, 255, 0.42)',
+    speed: 1.5,
+    ripple: 0.24,
   },
   PROCESSING: {
-    r: 167,
-    g: 139,
-    b: 250,
-    amplitude: 0.4,
-    frequency: 6.0,
-    speed: 0.06,
-    ringCount: 3,
-    coreScale: 0.9,
+    core: '#5e5ce6',
+    ring: 'rgba(191, 90, 242, 0.8)',
+    glow: 'rgba(94, 92, 230, 0.4)',
+    speed: 2.3,
+    ripple: 0.14,
   },
   EXECUTING_TOOL: {
-    r: 251,
-    g: 191,
-    b: 36,
-    amplitude: 0.3,
-    frequency: 8.0,
-    speed: 0.03,
-    ringCount: 3,
-    coreScale: 0.85,
+    core: '#ff9f0a',
+    ring: 'rgba(255, 214, 10, 0.82)',
+    glow: 'rgba(255, 159, 10, 0.38)',
+    speed: 2.0,
+    ripple: 0.16,
   },
   SPEAKING: {
-    r: 52,
-    g: 211,
-    b: 153,
-    amplitude: 0.8,
-    frequency: 3.2,
-    speed: 0.05,
-    ringCount: 4,
-    coreScale: 1.15,
+    core: '#30d158',
+    ring: 'rgba(100, 230, 150, 0.85)',
+    glow: 'rgba(48, 209, 88, 0.42)',
+    speed: 1.85,
+    ripple: 0.26,
   },
 }
 
-function lerp(start: number, end: number, factor: number): number {
-  return start + (end - start) * factor
-}
-
-export function Visualizer({ state, audioAmplitude = 0 }: VisualizerProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null)
-  const currentRef = useRef<StateStyle>({ ...STATE_CONFIGS.IDLE })
-  const phaseRef = useRef<number>(0)
-  const amplitudeRef = useRef<number>(audioAmplitude)
+export function Visualizer({ state, audioAmplitude, size = 36 }: VisualizerProps) {
+  const canvasRef = useRef<HTMLCanvasElement>(null)
   const stateRef = useRef<AssistantState>(state)
-
-  useEffect(() => {
-    amplitudeRef.current = audioAmplitude
-  }, [audioAmplitude])
+  const amplitudeRef = useRef<number>(audioAmplitude)
 
   useEffect(() => {
     stateRef.current = state
   }, [state])
 
   useEffect(() => {
+    amplitudeRef.current = audioAmplitude
+  }, [audioAmplitude])
+
+  useEffect(() => {
     const canvas = canvasRef.current
     if (!canvas) return
-
     const ctx = canvas.getContext('2d')
     if (!ctx) return
 
-    let animationFrameId: number
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    const dpr = Math.min(window.devicePixelRatio || 1, 2)
+    canvas.width = size * dpr
+    canvas.height = size * dpr
 
-    const handleResize = () => {
-      const dpr = window.devicePixelRatio || 1
-      const rect = canvas.getBoundingClientRect()
-      canvas.width = rect.width * dpr
-      canvas.height = rect.height * dpr
-      ctx.resetTransform()
-      ctx.scale(dpr, dpr)
-    }
+    let frameId = 0
+    let phase = 0
+    let smoothedAmp = 0
 
-    handleResize()
-    window.addEventListener('resize', handleResize)
+    const drawFrame = () => {
+      const palette = ORB_PALETTES[stateRef.current]
+      const targetAmp = reducedMotion.matches ? 0 : Math.min(1, Math.max(0, amplitudeRef.current))
+      smoothedAmp += (targetAmp - smoothedAmp) * 0.2
 
-    const render = () => {
-      const activeState = stateRef.current
-      const target = STATE_CONFIGS[activeState]
-      const current = currentRef.current
-      const lerpSpeed = 0.08
-
-      const liveAmp =
-        (activeState === 'SPEAKING' || activeState === 'LISTENING') && amplitudeRef.current > 0
-          ? Math.max(target.amplitude, amplitudeRef.current * 1.5)
-          : target.amplitude
-
-      current.r = lerp(current.r, target.r, lerpSpeed)
-      current.g = lerp(current.g, target.g, lerpSpeed)
-      current.b = lerp(current.b, target.b, lerpSpeed)
-      current.amplitude = lerp(current.amplitude, liveAmp, lerpSpeed)
-      current.frequency = lerp(current.frequency, target.frequency, lerpSpeed)
-      current.speed = lerp(current.speed, target.speed, lerpSpeed)
-      current.coreScale = lerp(current.coreScale, target.coreScale, lerpSpeed)
-
-      phaseRef.current += current.speed
-
-      const rect = canvas.getBoundingClientRect()
-      const width = rect.width
-      const height = rect.height
-      const centerX = width / 2
-      const centerY = height / 2
-      const baseRadius = Math.min(width, height) * 0.22
-
-      ctx.clearRect(0, 0, width, height)
-
-      const colorBase = `${Math.round(current.r)}, ${Math.round(current.g)}, ${Math.round(current.b)}`
-
-      const gradient = ctx.createRadialGradient(
-        centerX,
-        centerY,
-        baseRadius * 0.2,
-        centerX,
-        centerY,
-        baseRadius * 1.8
-      )
-      gradient.addColorStop(0, `rgba(${colorBase}, 0.18)`)
-      gradient.addColorStop(0.5, `rgba(${colorBase}, 0.05)`)
-      gradient.addColorStop(1, 'rgba(0, 0, 0, 0)')
-
-      ctx.fillStyle = gradient
-      ctx.beginPath()
-      ctx.arc(centerX, centerY, baseRadius * 1.8, 0, Math.PI * 2)
-      ctx.fill()
-
-      for (let ring = 0; ring < target.ringCount; ring++) {
-        const ringOffset = ring * 0.4
-        const ringRadius = baseRadius * (0.8 + ring * 0.18) * current.coreScale
-        const ringAlpha = (0.28 / (ring + 1)) * (0.8 + current.amplitude * 0.4)
-
-        ctx.strokeStyle = `rgba(${colorBase}, ${ringAlpha})`
-        ctx.lineWidth = 1.5
-        ctx.beginPath()
-
-        const segments = 120
-        for (let i = 0; i <= segments; i++) {
-          const theta = (i / segments) * Math.PI * 2
-          const wave1 = Math.sin(theta * current.frequency + phaseRef.current + ringOffset)
-          const wave2 = Math.cos(theta * (current.frequency * 0.5) - phaseRef.current * 0.7)
-          const mod = 1 + (wave1 * 0.6 + wave2 * 0.4) * current.amplitude * 0.25
-          const r = ringRadius * mod
-
-          const x = centerX + Math.cos(theta) * r
-          const y = centerY + Math.sin(theta) * r
-
-          if (i === 0) {
-            ctx.moveTo(x, y)
-          } else {
-            ctx.lineTo(x, y)
-          }
-        }
-        ctx.closePath()
-        ctx.stroke()
+      if (!reducedMotion.matches) {
+        phase += 0.028 * palette.speed
       }
 
-      const coreRadius = baseRadius * 0.42 * current.coreScale
-      const corePulse = Math.sin(phaseRef.current * 1.8) * 0.06
+      ctx.save()
+      ctx.scale(dpr, dpr)
+      ctx.clearRect(0, 0, size, size)
 
-      const innerGradient = ctx.createRadialGradient(
-        centerX,
-        centerY,
-        0,
-        centerX,
-        centerY,
-        coreRadius * (1 + corePulse)
-      )
-      innerGradient.addColorStop(0, `rgba(${colorBase}, 0.85)`)
-      innerGradient.addColorStop(0.4, `rgba(${colorBase}, 0.35)`)
-      innerGradient.addColorStop(1, `rgba(${colorBase}, 0)`)
+      const cx = size / 2
+      const cy = size / 2
+      const baseRadius = size * 0.3
 
-      ctx.fillStyle = innerGradient
+      const halo = ctx.createRadialGradient(cx, cy, baseRadius * 0.25, cx, cy, size * 0.5)
+      halo.addColorStop(0, palette.glow)
+      halo.addColorStop(1, 'rgba(0, 0, 0, 0)')
+      ctx.fillStyle = halo
       ctx.beginPath()
-      ctx.arc(centerX, centerY, coreRadius * (1 + corePulse), 0, Math.PI * 2)
+      ctx.arc(cx, cy, size * 0.5, 0, Math.PI * 2)
       ctx.fill()
 
-      ctx.strokeStyle = `rgba(${colorBase}, 0.7)`
-      ctx.lineWidth = 1
+      // Outer harmonic ring reactive to live mic/TTS amplitude
       ctx.beginPath()
-      ctx.arc(centerX, centerY, coreRadius * 0.45, 0, Math.PI * 2)
+      const segments = 48
+      for (let i = 0; i <= segments; i++) {
+        const theta = (i / segments) * Math.PI * 2
+        const wave =
+          Math.sin(theta * 3 + phase * 1.4) * (palette.ripple + smoothedAmp * 0.22) +
+          Math.cos(theta * 2 - phase) * (palette.ripple * 0.5)
+        const r = baseRadius * (1.15 + wave * 0.35 + smoothedAmp * 0.14)
+        const x = cx + Math.cos(theta) * r
+        const y = cy + Math.sin(theta) * r
+        if (i === 0) ctx.moveTo(x, y)
+        else ctx.lineTo(x, y)
+      }
+      ctx.closePath()
+      ctx.strokeStyle = palette.ring
+      ctx.lineWidth = 1.4
       ctx.stroke()
 
-      animationFrameId = requestAnimationFrame(render)
+      const coreRadius = size * (0.16 + smoothedAmp * 0.04)
+      ctx.beginPath()
+      ctx.arc(cx, cy, coreRadius, 0, Math.PI * 2)
+      ctx.fillStyle = palette.core
+      ctx.fill()
+
+      ctx.beginPath()
+      ctx.arc(cx - coreRadius * 0.28, cy - coreRadius * 0.28, coreRadius * 0.34, 0, Math.PI * 2)
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.38)'
+      ctx.fill()
+
+      ctx.restore()
+      frameId = requestAnimationFrame(drawFrame)
     }
 
-    render()
-
-    return () => {
-      window.removeEventListener('resize', handleResize)
-      cancelAnimationFrame(animationFrameId)
-    }
-  }, [])
+    frameId = requestAnimationFrame(drawFrame)
+    return () => cancelAnimationFrame(frameId)
+  }, [size])
 
   return (
-    <div className="relative flex h-48 w-full items-center justify-center overflow-hidden rounded-2xl bg-slate-950/40">
-      <canvas
-        ref={canvasRef}
-        className="h-full w-full max-w-md touch-none"
-      />
+    <div
+      className="relative flex shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.06]"
+      style={{ width: size, height: size }}
+      aria-hidden="true"
+    >
+      <canvas ref={canvasRef} style={{ width: size, height: size }} />
     </div>
   )
 }
